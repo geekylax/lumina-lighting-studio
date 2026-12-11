@@ -1,0 +1,1898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LUMINA // Studio — OpenRouter Nano Banana Pro & 3D Raytraced Visualizer</title>
+  <style>
+    :root {
+      --bg: #090b0f;
+      --panel: #11151d;
+      --panel-elev: #171c27;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f5f8;
+      --muted: #939cad;
+      --accent: #e5b869;
+      --accent-soft: rgba(229, 184, 105, 0.14);
+      --cyan: #38e8ff;
+      --success: #4ade80;
+      --danger: #ff6b6b;
+      --radius: 14px;
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 14px; padding: 12px 22px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 14, 20, 0.92); backdrop-filter: blur(14px);
+      position: sticky; top: 0; z-index: 40; flex-wrap: wrap;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: radial-gradient(circle at 30% 30%, #ffe6a7, #c6862e);
+      box-shadow: 0 0 22px rgba(229, 184, 105, 0.35);
+      display: grid; place-items: center;
+      color: #141008; font-weight: 800; font-size: 14px;
+    }
+    .brand-title { font-size: 14px; font-weight: 700; letter-spacing: 0.08em; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+
+    .nav-pills {
+      display: flex; gap: 6px; background: var(--panel);
+      padding: 4px; border-radius: 11px; border: 1px solid var(--border); flex-wrap: wrap;
+    }
+    .pill-btn {
+      background: transparent; border: none; color: var(--muted);
+      padding: 7px 13px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .pill-btn:hover { color: var(--text); }
+    .pill-btn.active {
+      background: var(--panel-elev); color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+    }
+
+    .top-actions { display: flex; gap: 10px; align-items: center; }
+    .mode-badge {
+      font-size: 11px; padding: 5px 10px; border-radius: 999px;
+      border: 1px solid var(--border-strong); background: var(--panel);
+      color: var(--muted); display: flex; align-items: center; gap: 6px;
+    }
+    .mode-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .mode-dot.photo { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #ecc57d, #cb8d38);
+      color: #140f07; border: none; padding: 8px 14px;
+      border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-ghost {
+      background: var(--panel-elev); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 9px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn-ghost:hover:not(:disabled) { border-color: var(--border-strong); }
+    .btn-ghost:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-mini { padding: 5px 9px; font-size: 11px; border-radius: 7px; }
+
+    .workspace {
+      display: grid; grid-template-columns: minmax(0, 1fr) 370px;
+      gap: 18px; padding: 18px 22px 26px; max-width: 1620px; margin: 0 auto;
+    }
+    @media (max-width: 1080px) { .workspace { grid-template-columns: 1fr; } }
+
+    .stage-col { display: flex; flex-direction: column; gap: 14px; }
+    .viewport-card {
+      position: relative; border-radius: 18px; overflow: hidden;
+      border: 1px solid var(--border-strong); background: #050608;
+      aspect-ratio: 16 / 9; box-shadow: 0 24px 60px rgba(0,0,0,0.6); user-select: none;
+    }
+    canvas#roomCanvas { width: 100%; height: 100%; display: block; }
+
+    .split-divider {
+      position: absolute; top: 0; bottom: 0; left: 50%; width: 2px;
+      background: rgba(255,255,255,0.88); cursor: ew-resize; z-index: 25; display: none;
+    }
+    .split-divider.visible { display: block; }
+    .split-handle {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 36px; height: 36px; border-radius: 50%; background: #fff; color: #090b0f;
+      display: grid; place-items: center; font-size: 13px; font-weight: 800;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+    }
+    .split-labels {
+      position: absolute; top: 14px; left: 14px; right: 14px;
+      display: none; justify-content: space-between; pointer-events: none; z-index: 22;
+    }
+    .split-labels.visible { display: flex; }
+    .split-tag {
+      background: rgba(9,11,15,0.78); backdrop-filter: blur(8px);
+      border: 1px solid var(--border-strong); padding: 5px 10px;
+      border-radius: 999px; font-size: 11px; font-weight: 600;
+    }
+
+    .hotspot-layer { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+    .hotspot {
+      position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
+      background: rgba(13,17,24,0.8); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.28); color: var(--text);
+      border-radius: 999px; padding: 5px 10px 5px 7px;
+      display: flex; align-items: center; gap: 7px; cursor: pointer;
+      font-size: 11px; font-weight: 600; transition: 0.16s ease;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+    }
+    .hotspot:hover { transform: translate(-50%, -50%) scale(1.06); border-color: #fff; }
+    .hotspot.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(229,184,105,0.28); }
+    .hotspot-dot { width: 9px; height: 9px; border-radius: 50%; background: #475063; }
+    .hotspot.on .hotspot-dot {
+      background: var(--dot-color, var(--accent));
+      box-shadow: 0 0 12px var(--dot-color, var(--accent));
+    }
+    .hotspot-state { font-size: 10px; color: var(--muted); }
+
+    .preset-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 10px 14px; flex-wrap: wrap;
+    }
+    .preset-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .preset-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .preset-btn {
+      background: var(--panel-elev); border: 1px solid var(--border); color: var(--text);
+      padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .preset-btn.active { background: var(--accent-soft); border-color: var(--accent); color: #ffe2a8; }
+
+    .sidebar { display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .card-title { font-size: 13px; font-weight: 700; }
+    .card-subtitle { font-size: 11px; color: var(--muted); }
+
+    .fixture-tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+    .fixture-tab {
+      background: var(--panel-elev); border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 10px; cursor: pointer; text-align: left; color: var(--text);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .fixture-tab.selected { border-color: var(--accent); background: rgba(229,184,105,0.08); }
+    .ft-name { font-size: 12px; font-weight: 600; }
+    .ft-meta { font-size: 10px; color: var(--muted); }
+    .ft-status { width: 9px; height: 9px; border-radius: 50%; background: #3b4252; }
+    .fixture-tab.on .ft-status {
+      background: var(--tab-color, var(--accent));
+      box-shadow: 0 0 10px var(--tab-color, var(--accent));
+    }
+
+    .control-row { display: flex; flex-direction: column; gap: 7px; }
+    .control-head { display: flex; justify-content: space-between; font-size: 12px; }
+    .control-val { color: var(--accent); font-weight: 700; }
+
+    .switch { position: relative; width: 46px; height: 25px; display: inline-block; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider-pill {
+      position: absolute; inset: 0; background: #272e3d; border-radius: 999px;
+      cursor: pointer; transition: 0.2s; border: 1px solid var(--border-strong);
+    }
+    .slider-pill::before {
+      content: ""; position: absolute; width: 19px; height: 19px; left: 2px; top: 2px;
+      border-radius: 50%; background: #d5dbe6; transition: 0.2s;
+    }
+    .switch input:checked + .slider-pill { background: var(--accent); border-color: var(--accent); }
+    .switch input:checked + .slider-pill::before { transform: translateX(21px); background: #140e06; }
+
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .type-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .type-btn {
+      background: var(--panel-elev); border: 1px solid var(--border); color: var(--muted);
+      padding: 8px 6px; border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .type-btn.active { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+
+    .swatch-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+    .swatch.active { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,0.25); }
+
+    .advisory-box {
+      background: linear-gradient(160deg, rgba(229,184,105,0.08), rgba(56,232,255,0.04));
+      border: 1px solid rgba(229,184,105,0.24); border-radius: 11px;
+      padding: 12px; font-size: 12px; line-height: 1.52; color: #dde3ee;
+    }
+    .spec-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .spec-item { background: var(--panel-elev); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; }
+    .spec-k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+    .spec-v { font-size: 12px; font-weight: 700; margin-top: 2px; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(4,6,10,0.82); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(880px, 100%); max-height: 90vh; overflow-y: auto;
+      background: var(--panel); border: 1px solid var(--border-strong);
+      border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 16px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+    .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .field input, .field select, .field textarea {
+      background: #07090d; border: 1px solid var(--border-strong); color: var(--text);
+      border-radius: 9px; padding: 9px 11px; font-size: 12px; font-family: inherit;
+    }
+    .gen-box {
+      background: linear-gradient(155deg, rgba(56,232,255,0.06), rgba(229,184,105,0.06));
+      border: 1px solid rgba(56,232,255,0.25); border-radius: 14px;
+      padding: 14px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .status-log {
+      background: #07090d; border: 1px solid var(--border); border-radius: 9px;
+      padding: 10px; font-family: ui-monospace, monospace; font-size: 11px;
+      color: #a9b8d4; max-height: 125px; overflow-y: auto; white-space: pre-wrap;
+    }
+
+    .upload-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .upload-slot {
+      background: var(--panel-elev); border: 1px dashed var(--border-strong);
+      border-radius: 12px; padding: 11px; display: flex; flex-direction: column; gap: 7px; font-size: 12px;
+    }
+    .upload-slot.loaded { border-style: solid; border-color: var(--success); }
+    .upload-slot input { font-size: 11px; color: var(--muted); }
+    .slot-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .slot-thumb {
+      width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px;
+      background: #080a0e; border: 1px solid var(--border); display: none;
+    }
+    .upload-slot.loaded .slot-thumb { display: block; }
+
+    .code-block {
+      background: #07090d; border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+      font-family: ui-monospace, monospace; font-size: 11.5px; line-height: 1.5;
+      color: #c8d3e6; white-space: pre-wrap;
+    }
+
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: #1a212e; border: 1px solid var(--accent); color: var(--text);
+      padding: 10px 16px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: 0.25s ease; z-index: 80;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">L</div>
+      <div>
+        <div class="brand-title">LUMINA // STUDIO</div>
+        <div class="brand-sub">OpenRouter Nano Banana Pro & 3D Raytraced Visualizer</div>
+      </div>
+    </div>
+
+    <div class="nav-pills">
+      <button class="pill-btn active" id="btnViewInteractive">Interactive Hall</button>
+      <button class="pill-btn" id="btnViewSplit">Before / After Split</button>
+      <button class="pill-btn" id="btnOpenAssets">OpenRouter / AI Studio</button>
+      <button class="pill-btn" id="btnOpenGem">Gemini Gem</button>
+    </div>
+
+    <div class="top-actions">
+      <div class="mode-badge">
+        <span class="mode-dot" id="engineDot"></span>
+        <span id="engineLabel">3D Raytraced ACES</span>
+      </div>
+      <button class="btn-primary" id="btnShareLink">Share Client View</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="stage-col">
+      <div class="viewport-card" id="viewportCard">
+        <canvas id="roomCanvas" width="1280" height="720"></canvas>
+
+        <div class="split-labels" id="splitLabels">
+          <span class="split-tag">BEFORE — All Lights Off</span>
+          <span class="split-tag">AFTER — Active Lighting Plan</span>
+        </div>
+        <div class="split-divider" id="splitDivider">
+          <div class="split-handle">↔</div>
+        </div>
+
+        <div class="hotspot-layer" id="hotspotLayer"></div>
+      </div>
+
+      <div class="preset-bar">
+        <div class="preset-group">
+          <span class="preset-label">Client Presets</span>
+          <button class="preset-btn" data-preset="allOff">All Off (Shell)</button>
+          <button class="preset-btn active" data-preset="eveningShowing">Evening Showing</button>
+          <button class="preset-btn" data-preset="warmHospitality">Warm Tungsten Lounge</button>
+          <button class="preset-btn" data-preset="neonShowcase">Modern Neon Cove</button>
+          <button class="preset-btn" data-preset="galleryFocus">Gallery Art Focus</button>
+        </div>
+        <div class="preset-group">
+          <button class="btn-ghost" id="btnQuickOpenAI">OpenRouter / Load PNGs</button>
+          <button class="btn-ghost" id="btnAllOn">All On</button>
+          <button class="btn-ghost" id="btnAllOffQuick">Lights Out</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Hall Fixtures</div>
+            <div class="card-subtitle">Click a room hotspot or select below</div>
+          </div>
+        </div>
+        <div class="fixture-tabs" id="fixtureTabs"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" id="inspTitle">Center Pendant</div>
+            <div class="card-subtitle" id="inspZone">Main Lounge Seating Zone</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="inspPower" checked />
+            <span class="slider-pill"></span>
+          </label>
+        </div>
+
+        <div class="control-row">
+          <div class="control-head">
+            <span>Intensity / Dimmer</span>
+            <span class="control-val" id="inspDimVal">85%</span>
+          </div>
+          <input type="range" id="inspDimmer" min="0" max="100" value="85" />
+        </div>
+
+        <div class="control-row">
+          <div class="control-head">
+            <span>Light Source Type</span>
+            <span class="control-val" id="inspTypeLabel">Tungsten Bulb</span>
+          </div>
+          <div class="type-grid" id="inspTypeGrid">
+            <button class="type-btn" data-type="tungsten">Tungsten Bulb</button>
+            <button class="type-btn" data-type="neon">Neon Tube</button>
+            <button class="type-btn" data-type="led">Arch LED</button>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div class="control-head">
+            <span>Color / Kelvin Scatter</span>
+            <span class="control-val" id="inspColorName">2700K Warm Gold</span>
+          </div>
+          <div class="swatch-row" id="inspSwatches"></div>
+        </div>
+
+        <div class="control-row" id="photoBoostRow" style="display:none;">
+          <div class="control-head">
+            <span>AI Photo Scatter Boost</span>
+            <span class="control-val" id="photoBoostVal">1.2x</span>
+          </div>
+          <input type="range" id="photoBoostSlider" min="80" max="240" value="120" />
+        </div>
+
+        <div class="spec-grid">
+          <div class="spec-item">
+            <div class="spec-k">Scatter Profile</div>
+            <div class="spec-v" id="inspScatter">Radial + Soft Shadow</div>
+          </div>
+          <div class="spec-item">
+            <div class="spec-k">Est. Output</div>
+            <div class="spec-v" id="inspLumens">1,360 lm</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Interior Designer Recommendation</div>
+            <div class="card-subtitle">Client presentation & staging note</div>
+          </div>
+        </div>
+        <div class="advisory-box" id="advisoryText"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Modal: OpenRouter / Nano Banana Pro Studio -->
+  <div class="modal-backdrop" id="modalAssets">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h3>OpenRouter + Nano Banana Pro Studio</h3>
+          <p class="card-subtitle">Assets auto-save in your browser (IndexedDB) so they keep rendering after refresh—even offline on <code>file://</code>.</p>
+        </div>
+        <button class="btn-ghost" data-close="modalAssets">Close</button>
+      </div>
+
+      <div class="gen-box">
+        <div class="field-grid">
+          <div class="field">
+            <label>API Key (OpenRouter sk-or-... or Google AIza...)</label>
+            <input type="password" id="apiKeyInput" placeholder="sk-or-v1-..." autocomplete="off" />
+          </div>
+          <div class="field">
+            <label>Provider</label>
+            <select id="providerSelect">
+              <option value="auto" selected>Auto-Detect (OpenRouter / Google)</option>
+              <option value="openrouter">OpenRouter (openrouter.ai)</option>
+              <option value="google">Google AI Studio (Direct)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Model ID</label>
+            <input type="text" id="modelIdInput" value="google/gemini-3-pro-image-preview" />
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label>Quick Model Presets</label>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn-ghost btn-mini" type="button" data-model="google/gemini-3-pro-image-preview">Nano Banana Pro</button>
+              <button class="btn-ghost btn-mini" type="button" data-model="google/gemini-2.5-flash-image">Nano Banana Flash</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Optional: Upload Client Room Photo</label>
+            <input type="file" id="clientRoomUpload" accept="image/*" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Hall Architecture Prompt (used if no photo uploaded)</label>
+          <textarea id="roomPromptInput" rows="2">Ultra-realistic architectural photograph of a luxury modern living hall at dusk, 16:9 wide angle: Venetian plaster and vertical walnut slats on the back wall with a recessed upper cove, herringbone oak floor, cream boucle sofa, travertine coffee table, framed art on the right wall, three glass pendant globes above, ceiling track spotlights, and a tall floor lamp in the left corner.</textarea>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <button class="btn-primary" id="btnGenerateAll">Generate Base + 4 Lighting Passes</button>
+          <button class="btn-ghost" id="btnDownloadAll" disabled>Download All 5 PNGs</button>
+          <label class="btn-ghost" style="cursor:pointer;">
+            Select All 5 Saved PNGs
+            <input type="file" id="bulkFileInput" accept="image/*" multiple style="display:none;" />
+          </label>
+        </div>
+
+        <div class="status-log" id="genLog">Ready. If you already downloaded the 5 PNGs to your PC, click "Select All 5 Saved PNGs" above and choose all 5 files at once—they will auto-match and render immediately.</div>
+      </div>
+
+      <div class="upload-grid">
+        <div class="upload-slot" id="slot-base">
+          <div class="slot-head">
+            <strong>1. Base (All OFF)</strong>
+            <div style="display:flex; gap:4px;">
+              <button class="btn-ghost btn-mini" data-regen="base">Regen</button>
+              <button class="btn-ghost btn-mini" data-dl="base">Save</button>
+            </div>
+          </div>
+          <img class="slot-thumb" id="thumb-base" alt="Base Preview" />
+          <span class="card-subtitle">assets/base-off.png</span>
+          <input type="file" accept="image/*" data-asset="base" />
+        </div>
+        <div class="upload-slot" id="slot-pendant">
+          <div class="slot-head">
+            <strong>2. Tungsten Pendant</strong>
+            <div style="display:flex; gap:4px;">
+              <button class="btn-ghost btn-mini" data-regen="pendant">Regen</button>
+              <button class="btn-ghost btn-mini" data-dl="pendant">Save</button>
+            </div>
+          </div>
+          <img class="slot-thumb" id="thumb-pendant" alt="Pendant Preview" />
+          <span class="card-subtitle">assets/pass-tungsten.png</span>
+          <input type="file" accept="image/*" data-asset="pendant" />
+        </div>
+        <div class="upload-slot" id="slot-cove">
+          <div class="slot-head">
+            <strong>3. Neon Cove</strong>
+            <div style="display:flex; gap:4px;">
+              <button class="btn-ghost btn-mini" data-regen="cove">Regen</button>
+              <button class="btn-ghost btn-mini" data-dl="cove">Save</button>
+            </div>
+          </div>
+          <img class="slot-thumb" id="thumb-cove" alt="Cove Preview" />
+          <span class="card-subtitle">assets/pass-neon.png</span>
+          <input type="file" accept="image/*" data-asset="cove" />
+        </div>
+        <div class="upload-slot" id="slot-track">
+          <div class="slot-head">
+            <strong>4. Gallery Track</strong>
+            <div style="display:flex; gap:4px;">
+              <button class="btn-ghost btn-mini" data-regen="track">Regen</button>
+              <button class="btn-ghost btn-mini" data-dl="track">Save</button>
+            </div>
+          </div>
+          <img class="slot-thumb" id="thumb-track" alt="Track Preview" />
+          <span class="card-subtitle">assets/pass-track.png</span>
+          <input type="file" accept="image/*" data-asset="track" />
+        </div>
+        <div class="upload-slot" id="slot-lamp">
+          <div class="slot-head">
+            <strong>5. Floor Lamp</strong>
+            <div style="display:flex; gap:4px;">
+              <button class="btn-ghost btn-mini" data-regen="lamp">Regen</button>
+              <button class="btn-ghost btn-mini" data-dl="lamp">Save</button>
+            </div>
+          </div>
+          <img class="slot-thumb" id="thumb-lamp" alt="Lamp Preview" />
+          <span class="card-subtitle">assets/pass-lamp.png</span>
+          <input type="file" accept="image/*" data-asset="lamp" />
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-ghost" id="btnRevertProcedural">Use 3D Raytraced ACES Engine</button>
+          <button class="btn-ghost" id="btnUsePhotoMode">Render Loaded AI Photos</button>
+          <button class="btn-ghost" id="btnClearSaved">Clear Browser Cache</button>
+        </div>
+        <span class="card-subtitle" style="align-self:center;">Saved assets persist automatically in IndexedDB.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Gemini Gem -->
+  <div class="modal-backdrop" id="modalGem">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h3>Shareable Gemini Gem Instructions</h3>
+          <p class="card-subtitle">Create a Gem in Gemini and share it with clients or designers.</p>
+        </div>
+        <button class="btn-ghost" data-close="modalGem">Close</button>
+      </div>
+      <div class="code-block" id="gemPromptBlock">You are Lumina Architect, an interior lighting pass generator using Nano Banana Pro controlled image editing.
+Rules:
+1. Keep 100% identical camera angle, furniture, walls, and geometry across all outputs.
+2. First create BASE_OFF: the room at twilight with ALL lights turned OFF.
+3. For each requested fixture pass (Tungsten Pendant, Neon Cove, Track Spotlights, Floor Lamp), start from BASE_OFF and turn ON ONLY that single fixture—showing accurate light scatter, wall grazing, and floor reflections while keeping every other fixture OFF.
+4. Output a 2-line interior staging recommendation (Kelvin, lumens, mood) for client presentations.</div>
+      <div style="display:flex; justify-content:flex-end;">
+        <button class="btn-primary" id="btnCopyGem">Copy Gem Instructions</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Copied</div>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // 1. STATE & FIXTURES
+      // =========================================================================
+      const SWATCHES = {
+        tungsten: [
+          { name: "2200K Candle", hex: "#ff9b3d", rgb: [255, 155, 61] },
+          { name: "2700K Warm Gold", hex: "#ffbe6b", rgb: [255, 190, 107] },
+          { name: "3000K Soft Warm", hex: "#ffd79e", rgb: [255, 215, 158] }
+        ],
+        neon: [
+          { name: "Electric Cyan", hex: "#38e8ff", rgb: [56, 232, 255] },
+          { name: "Sunset Coral", hex: "#ff5e7e", rgb: [255, 94, 126] },
+          { name: "Architectural Amber", hex: "#ffaa3b", rgb: [255, 170, 59] },
+          { name: "Ultra Violet", hex: "#b46bff", rgb: [180, 107, 255] }
+        ],
+        led: [
+          { name: "3000K Warm Arch", hex: "#ffe0b2", rgb: [255, 224, 178] },
+          { name: "4000K Neutral Gallery", hex: "#f4f7ff", rgb: [244, 247, 255] },
+          { name: "5000K Crisp Daylight", hex: "#dceaff", rgb: [220, 234, 255] }
+        ]
+      };
+
+      const state = {
+        selectedId: "pendant",
+        splitMode: false,
+        splitPos: 0.5,
+        activePreset: "eveningShowing",
+        photoMode: false,
+        photoBoost: 1.2,
+        fixtures: {
+          pendant: {
+            id: "pendant", name: "Center Pendant", zone: "Main Lounge Seating Zone",
+            hotspot: { x: 50, y: 24 }, on: true, dimmer: 85, type: "tungsten", colorIdx: 1,
+            scatter: "Radial + Table Shadow", baseLumens: 1600
+          },
+          cove: {
+            id: "cove", name: "Feature Cove", zone: "3D Walnut Slat Wall",
+            hotspot: { x: 50, y: 12 }, on: true, dimmer: 75, type: "neon", colorIdx: 0,
+            scatter: "3D Slat Grazing + Oak Refl", baseLumens: 1100
+          },
+          track: {
+            id: "track", name: "Gallery Track", zone: "Framed Art & Plaster Wall",
+            hotspot: { x: 76, y: 18 }, on: true, dimmer: 70, type: "led", colorIdx: 1,
+            scatter: "Art Cone + Wall Bounce", baseLumens: 1350
+          },
+          lamp: {
+            id: "lamp", name: "Floor Lamp", zone: "Left Reading Corner",
+            hotspot: { x: 18, y: 48 }, on: true, dimmer: 75, type: "tungsten", colorIdx: 0,
+            scatter: "Soft Sofa Shadow + Floor", baseLumens: 900
+          }
+        }
+      };
+
+      const PRESETS = {
+        allOff: {
+          pendant: { on: false, dimmer: 0 }, cove: { on: false, dimmer: 0 },
+          track: { on: false, dimmer: 0 }, lamp: { on: false, dimmer: 0 }
+        },
+        eveningShowing: {
+          pendant: { on: true, dimmer: 85, type: "tungsten", colorIdx: 1 },
+          cove: { on: true, dimmer: 75, type: "neon", colorIdx: 0 },
+          track: { on: true, dimmer: 70, type: "led", colorIdx: 1 },
+          lamp: { on: true, dimmer: 75, type: "tungsten", colorIdx: 0 }
+        },
+        warmHospitality: {
+          pendant: { on: true, dimmer: 92, type: "tungsten", colorIdx: 0 },
+          cove: { on: true, dimmer: 65, type: "tungsten", colorIdx: 1 },
+          track: { on: false, dimmer: 50 },
+          lamp: { on: true, dimmer: 88, type: "tungsten", colorIdx: 0 }
+        },
+        neonShowcase: {
+          pendant: { on: false, dimmer: 40 },
+          cove: { on: true, dimmer: 95, type: "neon", colorIdx: 0 },
+          track: { on: true, dimmer: 60, type: "neon", colorIdx: 1 },
+          lamp: { on: true, dimmer: 70, type: "neon", colorIdx: 3 }
+        },
+        galleryFocus: {
+          pendant: { on: true, dimmer: 35, type: "led", colorIdx: 0 },
+          cove: { on: false, dimmer: 30 },
+          track: { on: true, dimmer: 100, type: "led", colorIdx: 1 },
+          lamp: { on: false, dimmer: 40 }
+        }
+      };
+
+      const PASS_PROMPTS = {
+        pendant: "Edit this exact room photograph keeping camera angle, walls, furniture, and perspective 100% locked. Turn ON ONLY the center pendant chandelier with warm 2700K tungsten bulbs, showing realistic golden light scatter on the ceiling, sofa, coffee table, and oak floor reflection. Keep every other light completely OFF.",
+        cove: "Edit this exact room photograph keeping camera angle, walls, furniture, and perspective 100% locked. Turn ON ONLY a sleek architectural electric-cyan neon cove strip recessed along the back feature wall, showing vibrant cyan grazing light down the wall slats and subtle floor reflection. Keep every other light completely OFF.",
+        track: "Edit this exact room photograph keeping camera angle, walls, furniture, and perspective 100% locked. Turn ON ONLY the ceiling track spotlights aimed at the right-wall artwork with crisp 3500K directional beam cones and subtle floor bounce. Keep every other light completely OFF.",
+        lamp: "Edit this exact room photograph keeping camera angle, walls, furniture, and perspective 100% locked. Turn ON ONLY the tall floor lamp in the left corner with a warm 2400K diffused shade glow illuminating the corner wall and sofa edge. Keep every other light completely OFF."
+      };
+
+      const ASSET_FILENAMES = {
+        base: "base-off.png",
+        pendant: "pass-tungsten.png",
+        cove: "pass-neon.png",
+        track: "pass-track.png",
+        lamp: "pass-lamp.png"
+      };
+
+      function getFixtureColor(f) {
+        const list = SWATCHES[f.type] || SWATCHES.tungsten;
+        return list[f.colorIdx % list.length] || list[0];
+      }
+
+      // =========================================================================
+      // 2. INDEXEDDB PERSISTENCE (So OpenRouter Images Survive Refresh!)
+      // =========================================================================
+      const DB_NAME = "lumina_ai_assets_v1";
+      const STORE_NAME = "passes";
+
+      function openAssetDB() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains(STORE_NAME)) {
+              req.result.createObjectStore(STORE_NAME);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function saveAssetToDB(key, dataUrl) {
+        try {
+          const db = await openAssetDB();
+          const tx = db.transaction(STORE_NAME, "readwrite");
+          tx.objectStore(STORE_NAME).put(dataUrl, key);
+        } catch (_) {}
+      }
+
+      async function loadAllAssetsFromDB() {
+        try {
+          const db = await openAssetDB();
+          const tx = db.transaction(STORE_NAME, "readonly");
+          const store = tx.objectStore(STORE_NAME);
+          const keys = ["base", "pendant", "cove", "track", "lamp"];
+          let loadedCount = 0;
+
+          await Promise.all(keys.map(key => new Promise(res => {
+            const r = store.get(key);
+            r.onsuccess = async () => {
+              if (r.result) {
+                try {
+                  await setAssetFromDataUrl(key, r.result, false);
+                  loadedCount++;
+                } catch (_) {}
+              }
+              res();
+            };
+            r.onerror = () => res();
+          })));
+
+          if (loadedCount > 0) {
+            logGen(`Restored ${loadedCount}/5 saved AI assets from browser cache.`);
+          }
+        } catch (_) {}
+      }
+
+      async function clearAssetsDB() {
+        try {
+          const db = await openAssetDB();
+          const tx = db.transaction(STORE_NAME, "readwrite");
+          tx.objectStore(STORE_NAME).clear();
+        } catch (_) {}
+      }
+
+      // =========================================================================
+      // 3. 3D RAYTRACED ACES ENGINE (Precomputed G-Buffer + Soft Shadows)
+      // =========================================================================
+      const canvas = document.getElementById("roomCanvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width;
+      const H = canvas.height;
+
+      const GW = 640, GH = 360, NPIX = GW * GH;
+      const MAT_NONE = 0, MAT_FLOOR = 1, MAT_PLASTER = 2, MAT_SLAT = 3,
+            MAT_CEILING = 4, MAT_SOFA = 5, MAT_TABLE = 6, MAT_ART = 7,
+            MAT_WINDOW = 8, MAT_PENDANT_BULB = 9, MAT_NEON_STRIP = 10,
+            MAT_LAMP_SHADE = 11, MAT_TRACK_BULB = 12, MAT_HARDWARE = 13;
+
+      const gPos = new Float32Array(NPIX * 3);
+      const gNorm = new Float32Array(NPIX * 3);
+      const gAlb = new Float32Array(NPIX * 3);
+      const gRough = new Float32Array(NPIX);
+      const gMat = new Uint8Array(NPIX);
+      const gVisPend = new Float32Array(NPIX);
+      const gVisLamp = new Float32Array(NPIX);
+      const gVisCove = new Float32Array(NPIX);
+      const gRayDir = new Float32Array(NPIX * 3);
+      const hdrBuf = new Float32Array(NPIX * 3);
+
+      const rtCanvas = document.createElement("canvas");
+      rtCanvas.width = GW; rtCanvas.height = GH;
+      const rtCtx = rtCanvas.getContext("2d");
+      const rtImg = rtCtx.createImageData(GW, GH);
+
+      const bloomCanvas = document.createElement("canvas");
+      bloomCanvas.width = 160; bloomCanvas.height = 90;
+      const bloomCtx = bloomCanvas.getContext("2d");
+      const bloomImg = bloomCtx.createImageData(160, 90);
+
+      const blurCanvas = document.createElement("canvas");
+      blurCanvas.width = 160; blurCanvas.height = 90;
+      const blurCtx = blurCanvas.getContext("2d");
+
+      const CAM = [0.0, 1.46, 4.75];
+      const LOOK = [0.0, 1.12, -0.60];
+      function norm3(x, y, z) { const l = Math.hypot(x, y, z) || 1; return [x/l, y/l, z/l]; }
+      function cross3(a, b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+      const fwd = norm3(LOOK[0]-CAM[0], LOOK[1]-CAM[1], LOOK[2]-CAM[2]);
+      const right = norm3(...cross3(fwd, [0, 1, 0]));
+      const up = cross3(right, fwd);
+
+      function projectToScreen(wx, wy, wz) {
+        const dx = wx - CAM[0], dy = wy - CAM[1], dz = wz - CAM[2];
+        const pz = dx*fwd[0] + dy*fwd[1] + dz*fwd[2];
+        const px = dx*right[0] + dy*right[1] + dz*right[2];
+        const py = dx*up[0] + dy*up[1] + dz*up[2];
+        const tanX = 0.66, tanY = tanX * (GH / GW);
+        return { x: (0.5 + (px / (pz * tanX)) * 0.5) * 100, y: (0.5 - (py / (pz * tanY)) * 0.5) * 100 };
+      }
+
+      function hash2(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123; return s - Math.floor(s); }
+      function vnoise(x, y) {
+        const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+        const ux = fx*fx*(3-2*fx), uy = fy*fy*(3-2*fy);
+        const a = hash2(ix, iy), b = hash2(ix+1, iy), c = hash2(ix, iy+1), d = hash2(ix+1, iy+1);
+        return a + (b-a)*ux + (c-a)*uy + (a-b-c+d)*ux*uy;
+      }
+      function fbm(x, y) { return 0.55*vnoise(x, y) + 0.30*vnoise(x*2.1, y*2.1) + 0.15*vnoise(x*4.3, y*4.3); }
+
+      const SHADOW_BOXES = [
+        [-1.16, 0.00, -1.42,  1.16, 0.14, -0.62],
+        [-1.22, 0.14, -1.44,  1.22, 0.45, -0.56],
+        [-1.22, 0.45, -1.48,  1.22, 0.86, -1.20],
+        [-1.26, 0.14, -1.44, -1.00, 0.68, -0.56],
+        [ 1.00, 0.14, -1.44,  1.26, 0.68, -0.56],
+        [-0.66, 0.33, -0.14,  0.66, 0.43,  0.54],
+        [-0.46, 0.00,  0.04, -0.26, 0.33,  0.34],
+        [ 0.26, 0.00,  0.04,  0.46, 0.33,  0.34]
+      ];
+      const PENDANT_GLOBES = [[-0.36, 2.26, 0.18, 0.105], [0.00, 2.13, 0.24, 0.115], [0.36, 2.28, 0.18, 0.105]];
+      const LAMP_POS = [-2.08, 1.36, -0.96];
+      const PENDANT_LIGHT = [0.0, 2.14, 0.22];
+      const TRACK_LIGHT = [1.85, 2.92, -0.85];
+
+      function hitBox(ox, oy, oz, dx, dy, dz, b) {
+        let tmin = 0.001, tmax = 1e6, nx = 0, ny = 0, nz = 0;
+        const invX = 1/(dx||1e-9); let t1 = (b[0]-ox)*invX, t2 = (b[3]-ox)*invX, sx = -1;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; sx = 1; }
+        if (t1 > tmin) { tmin = t1; nx = sx; ny = 0; nz = 0; } if (t2 < tmax) tmax = t2; if (tmin > tmax) return -1;
+
+        const invY = 1/(dy||1e-9); t1 = (b[1]-oy)*invY; t2 = (b[4]-oy)*invY; let sy = -1;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; sy = 1; }
+        if (t1 > tmin) { tmin = t1; nx = 0; ny = sy; nz = 0; } if (t2 < tmax) tmax = t2; if (tmin > tmax) return -1;
+
+        const invZ = 1/(dz||1e-9); t1 = (b[2]-oz)*invZ; t2 = (b[5]-oz)*invZ; let sz = -1;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; sz = 1; }
+        if (t1 > tmin) { tmin = t1; nx = 0; ny = 0; nz = sz; } if (t2 < tmax) tmax = t2; if (tmin > tmax) return -1;
+
+        hitBox.nx = nx; hitBox.ny = ny; hitBox.nz = nz; return tmin;
+      }
+
+      function occludedShadow(ox, oy, oz, dx, dy, dz, maxT) {
+        for (let i = 0; i < SHADOW_BOXES.length; i++) {
+          const t = hitBox(ox, oy, oz, dx, dy, dz, SHADOW_BOXES[i]);
+          if (t > 0.015 && t < maxT - 0.05) return true;
+        }
+        return false;
+      }
+
+      const SOFT_OFFSETS = [[0,0,0],[0.14,0.03,0.08],[-0.14,-0.02,-0.08],[0.07,-0.04,-0.14],[-0.08,0.04,0.14],[0.16,0,-0.05]];
+      function computeSoftVis(px, py, pz, nx, ny, nz, lx, ly, lz, radiusScale) {
+        let lit = 0;
+        const ox = px + nx*0.012, oy = py + ny*0.012, oz = pz + nz*0.012;
+        for (let s = 0; s < SOFT_OFFSETS.length; s++) {
+          const vx = lx + SOFT_OFFSETS[s][0]*radiusScale - ox;
+          const vy = ly + SOFT_OFFSETS[s][1]*radiusScale - oy;
+          const vz = lz + SOFT_OFFSETS[s][2]*radiusScale - oz;
+          const dist = Math.hypot(vx, vy, vz);
+          if (!occludedShadow(ox, oy, oz, vx/dist, vy/dist, vz/dist, dist)) lit++;
+        }
+        return lit / SOFT_OFFSETS.length;
+      }
+
+      function hitSphere(ox, oy, oz, dx, dy, dz, cx, cy, cz, r) {
+        const fx = ox-cx, fy = oy-cy, fz = oz-cz;
+        const b = 2*(fx*dx + fy*dy + fz*dz), c = fx*fx + fy*fy + fz*fz - r*r, disc = b*b - 4*c;
+        if (disc < 0) return -1;
+        const t = (-b - Math.sqrt(disc)) * 0.5;
+        return t > 0.001 ? t : -1;
+      }
+
+      function buildGBuffer() {
+        const tanX = 0.66, tanY = tanX * (GH / GW);
+        state.fixtures.pendant.hotspot = projectToScreen(0.0, 2.25, 0.22);
+        state.fixtures.cove.hotspot = projectToScreen(0.0, 2.86, -2.07);
+        state.fixtures.track.hotspot = projectToScreen(1.85, 2.88, -0.85);
+        state.fixtures.lamp.hotspot = projectToScreen(-2.08, 1.42, -0.96);
+
+        for (let py = 0; py < GH; py++) {
+          const ndcY = (0.5 - (py + 0.5) / GH) * 2.0 * tanY;
+          for (let px = 0; px < GW; px++) {
+            const idx = py * GW + px, i3 = idx * 3;
+            const ndcX = ((px + 0.5) / GW - 0.5) * 2.0 * tanX;
+            const rx = fwd[0] + ndcX*right[0] + ndcY*up[0];
+            const ry = fwd[1] + ndcX*right[1] + ndcY*up[1];
+            const rz = fwd[2] + ndcX*right[2] + ndcY*up[2];
+            const rLen = Math.hypot(rx, ry, rz);
+            const dx = rx/rLen, dy = ry/rLen, dz = rz/rLen;
+            gRayDir[i3] = dx; gRayDir[i3+1] = dy; gRayDir[i3+2] = dz;
+
+            let bestT = 1e6, hx = 0, hy = 0, hz = 0, nx = 0, ny = 1, nz = 0;
+            let ar = 0.2, ag = 0.2, ab = 0.2, rough = 0.7, mat = MAT_NONE;
+
+            if (dy < -1e-5) {
+              const t = (0 - CAM[1]) / dy;
+              if (t > 0 && t < bestT) {
+                const x = CAM[0]+t*dx, z = CAM[2]+t*dz;
+                if (x >= -3.32 && x <= 3.32 && z >= -2.22 && z <= 5.0) {
+                  bestT = t; hx = x; hy = 0; hz = z; mat = MAT_FLOOR;
+                  const u = (x+z)*0.707106, v = (z-x)*0.707106, pw = 0.13, pl = 0.52;
+                  const flip = (Math.floor(u/pl) + Math.floor(v/pl)) & 1;
+                  const a = flip ? u : v, b = flip ? v : u;
+                  const pIdA = Math.floor(a/pw), pIdB = Math.floor(b/pl);
+                  const fa = (a/pw) - pIdA, fb = (b/pl) - pIdB;
+                  const seam = (fa < 0.035 || fa > 0.965 || fb < 0.015 || fb > 0.985) ? 0.52 : 1.0;
+                  const h = hash2(pIdA + flip*17, pIdB);
+                  const tone = (0.78 + 0.34*h) * (0.90 + 0.18*fbm(a*42, b*6)) * seam;
+                  ar = 0.34*tone; ag = 0.21*tone; ab = 0.12*tone;
+                  rough = seam < 1 ? 0.85 : (0.16 + 0.10*h);
+                  nx = (h - 0.5)*0.028; ny = 1.0; nz = (hash2(pIdB, pIdA) - 0.5)*0.028;
+                  const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+                }
+              }
+            }
+            if (dy > 1e-5) {
+              const t = (3.2 - CAM[1]) / dy;
+              if (t > 0 && t < bestT) {
+                const x = CAM[0]+t*dx, z = CAM[2]+t*dz;
+                if (x >= -3.32 && x <= 3.32 && z >= -2.22 && z <= 5.0) {
+                  bestT = t; hx = x; hy = 3.2; hz = z; nx = 0; ny = -1; nz = 0;
+                  mat = MAT_CEILING; ar = 0.28; ag = 0.29; ab = 0.32; rough = 0.85;
+                }
+              }
+            }
+            if (dz < -1e-5) {
+              const t = (-2.2 - CAM[2]) / dz;
+              if (t > 0 && t < bestT) {
+                const x = CAM[0]+t*dx, y = CAM[1]+t*dy;
+                if (x >= -3.32 && x <= 3.32 && y >= 0 && y <= 3.22) {
+                  bestT = t; hx = x; hy = y; hz = -2.2;
+                  const n1 = fbm(x*2.4, y*2.4), n2 = fbm(x*6.5+4.1, y*6.5);
+                  nx = -(fbm((x+0.03)*3.0, y*3.0) - n1)*1.3;
+                  ny = -(fbm(x*3.0, (y+0.03)*3.0) - n1)*1.3; nz = 1.0;
+                  const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+                  const mottle = 0.85 + 0.25*n2;
+                  ar = 0.30*mottle; ag = 0.31*mottle; ab = 0.34*mottle; rough = 0.45 + 0.2*n1; mat = MAT_PLASTER;
+                  if (x >= 1.72 && x <= 2.66 && y >= 1.15 && y <= 2.28) {
+                    nx = 0; ny = 0; nz = 1;
+                    if (x < 1.76 || x > 2.62 || y < 1.19 || y > 2.24) {
+                      ar = 0.07; ag = 0.06; ab = 0.06; rough = 0.35; mat = MAT_HARDWARE;
+                    } else {
+                      const ax = (x-1.76)/0.86, ay = (y-1.19)/1.05;
+                      if (Math.hypot(ax-0.5, ay-0.54) < 0.26) { ar = 0.82; ag = 0.56; ab = 0.34; }
+                      else if (ay < 0.36 && ax > 0.2) { ar = 0.22; ag = 0.32; ab = 0.44; }
+                      else { ar = 0.78; ag = 0.76; ab = 0.70; }
+                      rough = 0.65; mat = MAT_ART;
+                    }
+                  }
+                }
+              }
+            }
+            if (dx < -1e-5) {
+              const t = (-3.3 - CAM[0]) / dx;
+              if (t > 0 && t < bestT) {
+                const y = CAM[1]+t*dy, z = CAM[2]+t*dz;
+                if (z >= -2.22 && z <= 5.0 && y >= 0 && y <= 3.22) {
+                  bestT = t; hx = -3.3; hy = y; hz = z; nx = 1; ny = 0; nz = 0;
+                  if (z >= -1.25 && z <= 1.25 && y >= 0.72 && y <= 2.55) {
+                    if (Math.abs(z) < 0.03 || y < 0.78 || y > 2.49 || z < -1.19 || z > 1.19) {
+                      ar = 0.06; ag = 0.07; ab = 0.09; rough = 0.4; mat = MAT_HARDWARE;
+                    } else {
+                      const sky = (y-0.78)/1.71;
+                      ar = 0.05+0.08*(1-sky); ag = 0.09+0.10*(1-sky); ab = 0.20+0.14*(1-sky);
+                      rough = 0.1; mat = MAT_WINDOW;
+                    }
+                  } else {
+                    const m = 0.88 + 0.2*fbm(z*2.5, y*2.5);
+                    ar = 0.27*m; ag = 0.28*m; ab = 0.31*m; rough = 0.55; mat = MAT_PLASTER;
+                  }
+                }
+              }
+            }
+            if (dx > 1e-5) {
+              const t = (3.3 - CAM[0]) / dx;
+              if (t > 0 && t < bestT) {
+                const y = CAM[1]+t*dy, z = CAM[2]+t*dz;
+                if (z >= -2.22 && z <= 5.0 && y >= 0 && y <= 3.22) {
+                  bestT = t; hx = 3.3; hy = y; hz = z; nx = -1; ny = 0; nz = 0;
+                  const m = 0.88 + 0.2*fbm(z*2.5, y*2.5);
+                  ar = 0.27*m; ag = 0.28*m; ab = 0.31*m; rough = 0.55; mat = MAT_PLASTER;
+                }
+              }
+            }
+
+            const tSlat = hitBox(CAM[0], CAM[1], CAM[2], dx, dy, dz, [-1.46, 0.0, -2.20, 1.46, 2.86, -2.13]);
+            if (tSlat > 0 && tSlat < bestT) {
+              const sx = CAM[0]+tSlat*dx, sy = CAM[1]+tSlat*dy, sz = CAM[2]+tSlat*dz;
+              const period = 0.088, slatW = 0.052, relX = sx + 1.46, cell = Math.floor(relX / period), lx = relX - cell*period;
+              if (lx <= slatW && sz > -2.135) {
+                bestT = tSlat; hx = sx; hy = sy; hz = sz;
+                if (lx < 0.008) { nx = -0.6; ny = 0; nz = 0.8; }
+                else if (lx > slatW - 0.008) { nx = 0.6; ny = 0; nz = 0.8; }
+                else { nx = 0; ny = 0; nz = 1; }
+                const wg = (0.82 + 0.28*fbm(sx*36, sy*5)) * (0.85 + 0.25*hash2(cell, 7));
+                ar = 0.24*wg; ag = 0.13*wg; ab = 0.07*wg; rough = 0.38; mat = MAT_SLAT;
+              } else {
+                const tBack = (-2.20 - sz) / (dz || -1e-6), bx = sx + tBack*dx, bCell = Math.floor((bx+1.46)/period);
+                if (bCell !== cell && tBack > 0) {
+                  const sidePlane = (bCell < cell) ? (cell*period - 1.46) : (cell*period + slatW - 1.46);
+                  const tSide = (sidePlane - sx) / (dx || 1e-6), sideZ = sz + tSide*dz, sideY = sy + tSide*dy;
+                  if (tSide > 0 && sideZ >= -2.20 && sideZ <= -2.13 && sideY >= 0 && sideY <= 2.86) {
+                    bestT = tSlat + tSide; hx = sidePlane; hy = sideY; hz = sideZ;
+                    nx = (bCell < cell) ? -1 : 1; ny = 0; nz = 0;
+                    ar = 0.18; ag = 0.10; ab = 0.05; rough = 0.45; mat = MAT_SLAT;
+                  }
+                } else {
+                  bestT = tSlat + Math.max(0, tBack); hx = bx; hy = sy + tBack*dy; hz = -2.20;
+                  nx = 0; ny = 0; nz = 1; ar = 0.04; ag = 0.03; ab = 0.03; rough = 0.9; mat = MAT_SLAT;
+                }
+              }
+            }
+
+            const tCove = hitBox(CAM[0], CAM[1], CAM[2], dx, dy, dz, [-1.48, 2.87, -2.16, 1.48, 2.93, -2.05]);
+            if (tCove > 0 && tCove < bestT) {
+              bestT = tCove; hx = CAM[0]+tCove*dx; hy = CAM[1]+tCove*dy; hz = CAM[2]+tCove*dz;
+              nx = hitBox.nx; ny = hitBox.ny; nz = hitBox.nz;
+              if (ny < -0.5 || (nz > 0.5 && hy < 2.905)) { ar = 1; ag = 1; ab = 1; rough = 0.1; mat = MAT_NEON_STRIP; }
+              else { ar = 0.12; ag = 0.13; ab = 0.16; rough = 0.5; mat = MAT_HARDWARE; }
+            }
+
+            for (let bIdx = 0; bIdx < SHADOW_BOXES.length; bIdx++) {
+              const tB = hitBox(CAM[0], CAM[1], CAM[2], dx, dy, dz, SHADOW_BOXES[bIdx]);
+              if (tB > 0 && tB < bestT) {
+                bestT = tB; hx = CAM[0]+tB*dx; hy = CAM[1]+tB*dy; hz = CAM[2]+tB*dz;
+                nx = hitBox.nx; ny = hitBox.ny; nz = hitBox.nz;
+                if (bIdx === 0) { ar = 0.06; ag = 0.05; ab = 0.05; rough = 0.7; mat = MAT_HARDWARE; }
+                else if (bIdx <= 4) {
+                  const wv = 0.90 + 0.18*vnoise(hx*55, hz*55 + hy*55);
+                  ar = 0.74*wv; ag = 0.71*wv; ab = 0.66*wv; rough = 0.88; mat = MAT_SOFA;
+                } else {
+                  const vn = 0.84 + 0.24*fbm(hx*8.5, hz*3.0 + hy*6.0);
+                  ar = 0.68*vn; ag = 0.63*vn; ab = 0.55*vn; rough = 0.30; mat = MAT_TABLE;
+                }
+              }
+            }
+
+            for (let g = 0; g < PENDANT_GLOBES.length; g++) {
+              const gl = PENDANT_GLOBES[g];
+              const tG = hitSphere(CAM[0], CAM[1], CAM[2], dx, dy, dz, gl[0], gl[1], gl[2], gl[3]);
+              if (tG > 0 && tG < bestT) {
+                bestT = tG; hx = CAM[0]+tG*dx; hy = CAM[1]+tG*dy; hz = CAM[2]+tG*dz;
+                nx = (hx-gl[0])/gl[3]; ny = (hy-gl[1])/gl[3]; nz = (hz-gl[2])/gl[3];
+                ar = 0.95; ag = 0.95; ab = 0.95; rough = 0.08; mat = MAT_PENDANT_BULB;
+              }
+              const tCord = hitBox(CAM[0], CAM[1], CAM[2], dx, dy, dz, [gl[0]-0.008, gl[1]+gl[3], gl[2]-0.008, gl[0]+0.008, 3.2, gl[2]+0.008]);
+              if (tCord > 0 && tCord < bestT) {
+                bestT = tCord; hx = CAM[0]+tCord*dx; hy = CAM[1]+tCord*dy; hz = CAM[2]+tCord*dz;
+                nx = hitBox.nx; ny = hitBox.ny; nz = hitBox.nz; ar = 0.06; ag = 0.06; ab = 0.07; rough = 0.4; mat = MAT_HARDWARE;
+              }
+            }
+
+            const tTrack = hitBox(CAM[0], CAM[1], CAM[2], dx, dy, dz, [1.35, 3.02, -1.05, 2.25, 3.12, -0.75]);
+            if (tTrack > 0 && tTrack < bestT) {
+              bestT = tTrack; hx = CAM[0]+tTrack*dx; hy = CAM[1]+tTrack*dy; hz = CAM[2]+tTrack*dz;
+              nx = hitBox.nx; ny = hitBox.ny; nz = hitBox.nz; ar = 0.08; ag = 0.08; ab = 0.10; rough = 0.4; mat = MAT_HARDWARE;
+            }
+            const tTB = hitSphere(CAM[0], CAM[1], CAM[2], dx, dy, dz, 1.85, 2.95, -0.85, 0.065);
+            if (tTB > 0 && tTB < bestT) {
+              bestT = tTB; hx = CAM[0]+tTB*dx; hy = CAM[1]+tTB*dy; hz = CAM[2]+tTB*dz;
+              nx = (hx-1.85)/0.065; ny = (hy-2.95)/0.065; nz = (hz+0.85)/0.065;
+              ar = 1; ag = 1; ab = 1; rough = 0.1; mat = MAT_TRACK_BULB;
+            }
+
+            const tPole = hitBox(CAM[0], CAM[1], CAM[2], dx, dy, dz, [-2.10, 0.0, -0.98, -2.06, 1.25, -0.94]);
+            if (tPole > 0 && tPole < bestT) {
+              bestT = tPole; hx = CAM[0]+tPole*dx; hy = CAM[1]+tPole*dy; hz = CAM[2]+tPole*dz;
+              nx = hitBox.nx; ny = hitBox.ny; nz = hitBox.nz; ar = 0.15; ag = 0.12; ab = 0.09; rough = 0.35; mat = MAT_HARDWARE;
+            }
+            const tBase = hitBox(CAM[0], CAM[1], CAM[2], dx, dy, dz, [-2.22, 0.0, -1.10, -1.94, 0.035, -0.82]);
+            if (tBase > 0 && tBase < bestT) {
+              bestT = tBase; hx = CAM[0]+tBase*dx; hy = CAM[1]+tBase*dy; hz = CAM[2]+tBase*dz;
+              nx = hitBox.nx; ny = hitBox.ny; nz = hitBox.nz; ar = 0.12; ag = 0.10; ab = 0.08; rough = 0.35; mat = MAT_HARDWARE;
+            }
+            const tShade = hitBox(CAM[0], CAM[1], CAM[2], dx, dy, dz, [-2.25, 1.22, -1.12, -1.91, 1.60, -0.80]);
+            if (tShade > 0 && tShade < bestT) {
+              bestT = tShade; hx = CAM[0]+tShade*dx; hy = CAM[1]+tShade*dy; hz = CAM[2]+tShade*dz;
+              nx = hitBox.nx; ny = hitBox.ny; nz = hitBox.nz; ar = 0.85; ag = 0.80; ab = 0.72; rough = 0.85; mat = MAT_LAMP_SHADE;
+            }
+
+            gPos[i3] = hx; gPos[i3+1] = hy; gPos[i3+2] = hz;
+            gNorm[i3] = nx; gNorm[i3+1] = ny; gNorm[i3+2] = nz;
+            gAlb[i3] = ar; gAlb[i3+1] = ag; gAlb[i3+2] = ab;
+            gRough[idx] = rough; gMat[idx] = mat;
+
+            if (mat !== MAT_NONE && mat !== MAT_WINDOW && mat !== MAT_PENDANT_BULB && mat !== MAT_NEON_STRIP && mat !== MAT_LAMP_SHADE && mat !== MAT_TRACK_BULB) {
+              gVisPend[idx] = computeSoftVis(hx, hy, hz, nx, ny, nz, PENDANT_LIGHT[0], PENDANT_LIGHT[1], PENDANT_LIGHT[2], 0.32);
+              gVisLamp[idx] = computeSoftVis(hx, hy, hz, nx, ny, nz, LAMP_POS[0], LAMP_POS[1], LAMP_POS[2], 0.26);
+              const toCoveY = 2.86 - hy, toCoveZ = -2.07 - hz, dCove = Math.hypot(toCoveY, toCoveZ);
+              gVisCove[idx] = occludedShadow(hx+nx*0.01, hy+ny*0.01, hz+nz*0.01, (0-hx)/dCove, toCoveY/dCove, toCoveZ/dCove, dCove) ? 0.15 : 1.0;
+            } else {
+              gVisPend[idx] = 1.0; gVisLamp[idx] = 1.0; gVisCove[idx] = 1.0;
+            }
+          }
+        }
+      }
+
+      function aces(x) {
+        const v = (x * (2.51*x + 0.03)) / (x * (2.43*x + 0.59) + 0.14);
+        return v < 0 ? 0 : (v > 1 ? 1 : v);
+      }
+
+      function sampleFloorReflection(px, py, pz, rx, ry, rz, rough, pOn, pCol, pK, cOn, cCol, cK, lOn, lCol, lK) {
+        if (ry <= 0.005) return [0, 0, 0];
+        let rr = 0, rg = 0, rb = 0;
+        const gloss = Math.max(0.08, 1.0 - rough*2.4);
+        if (pOn) {
+          for (let g = 0; g < PENDANT_GLOBES.length; g++) {
+            const gl = PENDANT_GLOBES[g], t = (gl[1] - py) / ry;
+            if (t > 0) {
+              const dist = Math.hypot(px + t*rx - gl[0], pz + t*rz - gl[2]), sp = 0.10 + rough*0.65;
+              const s = Math.exp(-(dist*dist)/(sp*sp)) * pK * gloss * 2.2;
+              rr += pCol[0]*s; rg += pCol[1]*s; rb += pCol[2]*s;
+            }
+          }
+        }
+        if (cOn && rz < -0.02) {
+          const tC = (-2.07 - pz) / rz;
+          if (tC > 0) {
+            const hx = px + tC*rx, hy = py + tC*ry;
+            if (hx >= -1.55 && hx <= 1.55) {
+              const dy = Math.abs(hy - 2.86), spY = 0.12 + rough*1.4;
+              const edgeX = Math.max(0, 1.0 - Math.max(0, Math.abs(hx) - 1.35)*4.0);
+              const s = Math.exp(-(dy*dy)/(spY*spY)) * edgeX * cK * gloss * 2.6;
+              rr += cCol[0]*s; rg += cCol[1]*s; rb += cCol[2]*s;
+            }
+          }
+        }
+        if (lOn) {
+          const tL = (LAMP_POS[1] - py) / ry;
+          if (tL > 0) {
+            const dist = Math.hypot(px + tL*rx - LAMP_POS[0], pz + tL*rz - LAMP_POS[2]), sp = 0.18 + rough*0.85;
+            const s = Math.exp(-(dist*dist)/(sp*sp)) * lK * gloss * 1.8;
+            rr += lCol[0]*s; rg += lCol[1]*s; rb += lCol[2]*s;
+          }
+        }
+        if (rx < -0.05) {
+          const tW = (-3.3 - px) / rx;
+          if (tW > 0) {
+            const hy = py + tW*ry, hz = pz + tW*rz;
+            if (hz > -1.3 && hz < 1.3 && hy > 0.7 && hy < 2.6) {
+              const s = 0.16 * gloss; rr += 0.10*s; rg += 0.18*s; rb += 0.36*s;
+            }
+          }
+        }
+        return [rr, rg, rb];
+      }
+
+      function render3DRaytraced(targetCtx, includeLights) {
+        const pf = state.fixtures.pendant, cf = state.fixtures.cove, tf = state.fixtures.track, lf = state.fixtures.lamp;
+        const pOn = includeLights && pf.on && pf.dimmer > 0, cOn = includeLights && cf.on && cf.dimmer > 0;
+        const tOn = includeLights && tf.on && tf.dimmer > 0, lOn = includeLights && lf.on && lf.dimmer > 0;
+        const pK = pf.dimmer/100, cK = cf.dimmer/100, tK = tf.dimmer/100, lK = lf.dimmer/100;
+        const pRGB = getFixtureColor(pf).rgb, cRGB = getFixtureColor(cf).rgb, tRGB = getFixtureColor(tf).rgb, lRGB = getFixtureColor(lf).rgb;
+        const pCol = [pRGB[0]/255, pRGB[1]/255, pRGB[2]/255], cCol = [cRGB[0]/255, cRGB[1]/255, cRGB[2]/255];
+        const tCol = [tRGB[0]/255, tRGB[1]/255, tRGB[2]/255], lCol = [lRGB[0]/255, lRGB[1]/255, lRGB[2]/255];
+        const trDir = norm3(2.19 - TRACK_LIGHT[0], 1.72 - TRACK_LIGHT[1], -2.20 - TRACK_LIGHT[2]);
+        const bd = bloomImg.data; bd.fill(0);
+
+        for (let py = 0; py < GH; py++) {
+          for (let px = 0; px < GW; px++) {
+            const idx = py*GW + px, i3 = idx*3, mat = gMat[idx];
+            if (mat === MAT_NONE) { hdrBuf[i3] = 0.01; hdrBuf[i3+1] = 0.012; hdrBuf[i3+2] = 0.018; continue; }
+
+            const hx = gPos[i3], hy = gPos[i3+1], hz = gPos[i3+2];
+            const nx = gNorm[i3], ny = gNorm[i3+1], nz = gNorm[i3+2];
+            const ar = gAlb[i3], ag = gAlb[i3+1], ab = gAlb[i3+2], rough = gRough[idx];
+            const vx = -gRayDir[i3], vy = -gRayDir[i3+1], vz = -gRayDir[i3+2];
+
+            if (mat === MAT_WINDOW) { hdrBuf[i3] = ar*1.1; hdrBuf[i3+1] = ag*1.15; hdrBuf[i3+2] = ab*1.25; continue; }
+            if (mat === MAT_PENDANT_BULB) {
+              const em = pOn ? (3.2*pK + 0.5) : 0.07;
+              hdrBuf[i3] = (pOn ? pCol[0] : 0.85)*em; hdrBuf[i3+1] = (pOn ? pCol[1] : 0.9)*em; hdrBuf[i3+2] = (pOn ? pCol[2] : 1)*em;
+              continue;
+            }
+            if (mat === MAT_NEON_STRIP) {
+              const em = cOn ? 4.2*cK : 0.04;
+              hdrBuf[i3] = (cOn ? cCol[0] : 1)*em; hdrBuf[i3+1] = (cOn ? cCol[1] : 1)*em; hdrBuf[i3+2] = (cOn ? cCol[2] : 1.1)*em;
+              continue;
+            }
+            if (mat === MAT_TRACK_BULB) {
+              const em = tOn ? 3.6*tK : 0.04;
+              hdrBuf[i3] = (tOn ? tCol[0] : 1)*em; hdrBuf[i3+1] = (tOn ? tCol[1] : 1)*em; hdrBuf[i3+2] = (tOn ? tCol[2] : 1.1)*em;
+              continue;
+            }
+            if (mat === MAT_LAMP_SHADE) {
+              if (lOn) {
+                const em = (1.65 + 0.9*(1.0 - Math.abs(hy - 1.40)*1.2)) * lK;
+                hdrBuf[i3] = lCol[0]*em; hdrBuf[i3+1] = lCol[1]*em; hdrBuf[i3+2] = lCol[2]*em;
+              } else { hdrBuf[i3] = 0.05; hdrBuf[i3+1] = 0.05; hdrBuf[i3+2] = 0.055; }
+              continue;
+            }
+
+            const winProx = Math.max(0.08, 1.0 - Math.hypot(hx + 3.2, hy - 1.5, hz)*0.14);
+            let lr = ar*(0.045 + 0.085*winProx), lg = ag*(0.055 + 0.105*winProx), lb = ab*(0.090 + 0.180*winProx);
+
+            if (pOn) {
+              const dxL = PENDANT_LIGHT[0]-hx, dyL = PENDANT_LIGHT[1]-hy, dzL = PENDANT_LIGHT[2]-hz;
+              const d2 = dxL*dxL + dyL*dyL + dzL*dzL + 0.25, d = Math.sqrt(d2), lx = dxL/d, ly = dyL/d, lz = dzL/d;
+              const atten = (4.4*pK)/d2, vis = gVisPend[idx], diff = Math.max(0, nx*lx+ny*ly+nz*lz)*atten*vis;
+              const hvx = lx+vx, hvy = ly+vy, hvz = lz+vz, hLen = Math.hypot(hvx,hvy,hvz)||1;
+              const spec = Math.pow(Math.max(0,(nx*hvx+ny*hvy+nz*hvz)/hLen), 6+(1-rough)*60)*(1-rough)*0.45*atten*vis;
+              lr += (ar*diff+spec)*pCol[0]; lg += (ag*diff+spec)*pCol[1]; lb += (ab*diff+spec)*pCol[2];
+            }
+            if (cOn) {
+              const nearX = Math.max(-1.40, Math.min(1.40, hx));
+              const dxL = nearX-hx, dyL = 2.86-hy, dzL = -2.07-hz;
+              const d2 = dxL*dxL + dyL*dyL + dzL*dzL + 0.09, d = Math.sqrt(d2), lx = dxL/d, ly = dyL/d, lz = dzL/d;
+              const atten = (3.4*cK)/(d2+0.12), vis = gVisCove[idx], diff = Math.max(0, nx*lx+ny*ly+nz*lz)*atten*vis;
+              const hvx = lx+vx, hvy = ly+vy, hvz = lz+vz, hLen = Math.hypot(hvx,hvy,hvz)||1;
+              const spec = Math.pow(Math.max(0,(nx*hvx+ny*hvy+nz*hvz)/hLen), 24)*(1-rough)*0.38*atten*vis;
+              lr += (ar*diff+spec)*cCol[0]; lg += (ag*diff+spec)*cCol[1]; lb += (ab*diff+spec)*cCol[2];
+            }
+            if (tOn) {
+              const dxL = TRACK_LIGHT[0]-hx, dyL = TRACK_LIGHT[1]-hy, dzL = TRACK_LIGHT[2]-hz;
+              const d2 = dxL*dxL + dyL*dyL + dzL*dzL + 0.15, d = Math.sqrt(d2), lx = dxL/d, ly = dyL/d, lz = dzL/d;
+              const spotCos = -(lx*trDir[0]+ly*trDir[1]+lz*trDir[2]);
+              const cone = spotCos > 0.72 ? Math.pow((spotCos-0.72)/0.28, 1.8) : 0.0;
+              const diff = Math.max(0, nx*lx+ny*ly+nz*lz)*((7.5*tK*cone + 1.1*tK*Math.max(0,1-d*0.24)*0.16)/d2);
+              lr += ar*diff*tCol[0]; lg += ag*diff*tCol[1]; lb += ab*diff*tCol[2];
+            }
+            if (lOn) {
+              const dxL = LAMP_POS[0]-hx, dyL = LAMP_POS[1]-hy, dzL = LAMP_POS[2]-hz;
+              const d2 = dxL*dxL + dyL*dyL + dzL*dzL + 0.18, d = Math.sqrt(d2);
+              const diff = Math.max(0, (nx*dxL+ny*dyL+nz*dzL)/d)*((3.6*lK)/d2)*gVisLamp[idx];
+              lr += ar*diff*lCol[0]; lg += ag*diff*lCol[1]; lb += ab*diff*lCol[2];
+            }
+            if (mat === MAT_FLOOR) {
+              const ndv = Math.max(0.02, nx*vx+ny*vy+nz*vz), fresnel = 0.04 + 0.96*Math.pow(1-ndv, 4.2);
+              const dotRN = gRayDir[i3]*nx + gRayDir[i3+1]*ny + gRayDir[i3+2]*nz;
+              const refl = sampleFloorReflection(hx, hy, hz, gRayDir[i3]-2*dotRN*nx, gRayDir[i3+1]-2*dotRN*ny, gRayDir[i3+2]-2*dotRN*nz, rough, pOn, pCol, pK, cOn, cCol, cK, lOn, lCol, lK);
+              const fScale = 0.35 + fresnel*1.4;
+              lr += refl[0]*fScale; lg += refl[1]*fScale; lb += refl[2]*fScale;
+            }
+            hdrBuf[i3] = lr; hdrBuf[i3+1] = lg; hdrBuf[i3+2] = lb;
+          }
+        }
+
+        for (let by = 0; by < 90; by++) {
+          const sy = by*4;
+          for (let bx = 0; bx < 160; bx++) {
+            const sx = bx*4; let sr = 0, sg = 0, sb = 0;
+            for (let oy = 0; oy < 4; oy += 2) {
+              for (let ox = 0; ox < 4; ox += 2) {
+                const i3 = ((sy+oy)*GW + (sx+ox))*3;
+                sr += Math.max(0, hdrBuf[i3]-0.72); sg += Math.max(0, hdrBuf[i3+1]-0.72); sb += Math.max(0, hdrBuf[i3+2]-0.72);
+              }
+            }
+            const bi = (by*160+bx)*4;
+            bd[bi] = Math.min(255, sr*52); bd[bi+1] = Math.min(255, sg*52); bd[bi+2] = Math.min(255, sb*52); bd[bi+3] = 255;
+          }
+        }
+        bloomCtx.putImageData(bloomImg, 0, 0);
+        blurCtx.clearRect(0, 0, 160, 90);
+        blurCtx.filter = "blur(5px)"; blurCtx.drawImage(bloomCanvas, 0, 0);
+        blurCtx.filter = "blur(12px)"; blurCtx.globalCompositeOperation = "lighter"; blurCtx.drawImage(bloomCanvas, 0, 0);
+        blurCtx.filter = "none"; blurCtx.globalCompositeOperation = "source-over";
+
+        const out = rtImg.data, invG = 1/2.2;
+        for (let i = 0; i < NPIX; i++) {
+          const i3 = i*3, i4 = i*4;
+          out[i4]   = Math.round(Math.pow(aces(hdrBuf[i3]*1.15), invG)*255);
+          out[i4+1] = Math.round(Math.pow(aces(hdrBuf[i3+1]*1.15), invG)*255);
+          out[i4+2] = Math.round(Math.pow(aces(hdrBuf[i3+2]*1.15), invG)*255);
+          out[i4+3] = 255;
+        }
+        rtCtx.putImageData(rtImg, 0, 0);
+
+        targetCtx.save();
+        targetCtx.imageSmoothingEnabled = true;
+        targetCtx.imageSmoothingQuality = "high";
+        targetCtx.drawImage(rtCanvas, 0, 0, W, H);
+        targetCtx.globalCompositeOperation = "screen";
+        targetCtx.globalAlpha = 0.65;
+        targetCtx.drawImage(blurCanvas, 0, 0, W, H);
+        targetCtx.restore();
+      }
+
+      // =========================================================================
+      // 4. NANO BANANA PRO PHOTO LIGHTMIX + THUMBNAILS + OPENROUTER
+      // =========================================================================
+      const photoAssets = {
+        base: null,
+        rawPasses: { pendant: null, cove: null, track: null, lamp: null },
+        deltas: { pendant: null, cove: null, track: null, lamp: null },
+        dataUrls: { base: null, pendant: null, cove: null, track: null, lamp: null }
+      };
+      let clientBaseUploadDataUrl = null;
+
+      function computePhotoDelta(passImg, baseImg) {
+        const offPass = document.createElement("canvas");
+        const offBase = document.createElement("canvas");
+        offPass.width = offBase.width = W;
+        offPass.height = offBase.height = H;
+        const pCtx = offPass.getContext("2d");
+        const bCtx = offBase.getContext("2d");
+        pCtx.drawImage(passImg, 0, 0, W, H);
+        bCtx.drawImage(baseImg, 0, 0, W, H);
+
+        try {
+          const pData = pCtx.getImageData(0, 0, W, H);
+          const bData = bCtx.getImageData(0, 0, W, H);
+          const out = pCtx.createImageData(W, H);
+          const pd = pData.data, bd = bData.data, od = out.data;
+
+          for (let i = 0; i < pd.length; i += 4) {
+            const dr = pd[i] - bd[i], dg = pd[i+1] - bd[i+1], db = pd[i+2] - bd[i+2];
+            od[i] = dr > 4 ? dr : 0; od[i+1] = dg > 4 ? dg : 0; od[i+2] = db > 4 ? db : 0; od[i+3] = 255;
+          }
+          pCtx.putImageData(out, 0, 0);
+          return { canvas: offPass, rawDelta: out, isDelta: true, tintCache: {} };
+        } catch (err) {
+          return { canvas: offPass, rawDelta: null, isDelta: false, tintCache: {} };
+        }
+      }
+
+      function getTintedDeltaCanvas(deltaObj, rgb, cacheKey) {
+        if (!deltaObj.isDelta || !deltaObj.rawDelta) return deltaObj.canvas;
+        if (deltaObj.tintCache[cacheKey]) return deltaObj.tintCache[cacheKey];
+
+        const c = document.createElement("canvas");
+        c.width = W; c.height = H;
+        const tCtx = c.getContext("2d");
+        const src = deltaObj.rawDelta.data;
+        const out = tCtx.createImageData(W, H);
+        const dst = out.data;
+        const tr = rgb[0]/255, tg = rgb[1]/255, tb = rgb[2]/255;
+
+        for (let i = 0; i < src.length; i += 4) {
+          const lum = 0.299*src[i] + 0.587*src[i+1] + 0.114*src[i+2];
+          const core = Math.max(0, (lum - 175) * 0.65);
+          dst[i] = Math.min(255, lum*tr + core);
+          dst[i+1] = Math.min(255, lum*tg + core);
+          dst[i+2] = Math.min(255, lum*tb + core);
+          dst[i+3] = 255;
+        }
+        tCtx.putImageData(out, 0, 0);
+        deltaObj.tintCache[cacheKey] = c;
+        return c;
+      }
+
+      function loadImageFromDataUrl(dataUrl) {
+        return new Promise((resolve, reject) => {
+          const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = dataUrl;
+        });
+      }
+
+      async function ensureDataUrl(url) {
+        if (url.startsWith("data:")) return url;
+        const resp = await fetch(url);
+        const blob = await resp.blob();
+        return await new Promise((resolve, reject) => {
+          const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(blob);
+        });
+      }
+
+      async function setAssetFromDataUrl(key, dataUrl, persist = true) {
+        const img = await loadImageFromDataUrl(dataUrl);
+        photoAssets.dataUrls[key] = dataUrl;
+        if (key === "base") photoAssets.base = img;
+        else photoAssets.rawPasses[key] = img;
+
+        const slot = document.getElementById(`slot-${key}`);
+        const thumb = document.getElementById(`thumb-${key}`);
+        slot.classList.add("loaded");
+        thumb.src = dataUrl;
+
+        if (persist) await saveAssetToDB(key, dataUrl);
+        rebuildAllPhotoDeltas();
+      }
+
+      function rebuildAllPhotoDeltas() {
+        // Auto-activate photoMode as soon as Base OR any pass is available
+        let hasAnyPass = false;
+        if (photoAssets.base) {
+          for (const key of ["pendant", "cove", "track", "lamp"]) {
+            if (photoAssets.rawPasses[key]) {
+              photoAssets.deltas[key] = computePhotoDelta(photoAssets.rawPasses[key], photoAssets.base);
+              hasAnyPass = true;
+            } else {
+              photoAssets.deltas[key] = null;
+            }
+          }
+        }
+        state.photoMode = Boolean(photoAssets.base && (hasAnyPass || photoAssets.dataUrls.base));
+        document.getElementById("btnDownloadAll").disabled = !Object.values(photoAssets.dataUrls).some(Boolean);
+        syncAllUI();
+      }
+
+      function tryAutoLoadAssets() {
+        const map = {
+          base: "./assets/base-off.png", pendant: "./assets/pass-tungsten.png",
+          cove: "./assets/pass-neon.png", track: "./assets/pass-track.png", lamp: "./assets/pass-lamp.png"
+        };
+        Object.entries(map).forEach(([key, url]) => {
+          const img = new Image();
+          img.onload = () => {
+            if (key === "base") photoAssets.base = img;
+            else photoAssets.rawPasses[key] = img;
+            document.getElementById(`slot-${key}`).classList.add("loaded");
+            document.getElementById(`thumb-${key}`).src = url;
+            rebuildAllPhotoDeltas();
+          };
+          img.onerror = () => {};
+          img.src = url;
+        });
+      }
+
+      function renderPhotoScene(targetCtx, includeLights) {
+        if (!photoAssets.base) return;
+        targetCtx.drawImage(photoAssets.base, 0, 0, W, H);
+        if (!includeLights) return;
+
+        targetCtx.save();
+        for (const key of ["pendant", "cove", "track", "lamp"]) {
+          const f = state.fixtures[key];
+          const deltaObj = photoAssets.deltas[key];
+          if (!f.on || f.dimmer <= 0 || !deltaObj) continue;
+
+          let drawSource = deltaObj.canvas;
+          const defaultKey = (key === "cove" && f.type === "neon" && f.colorIdx === 0) ||
+                             (key === "pendant" && f.type === "tungsten" && f.colorIdx === 1) ||
+                             (key === "track" && f.type === "led" && f.colorIdx === 1) ||
+                             (key === "lamp" && f.type === "tungsten" && f.colorIdx === 0);
+          if (!defaultKey && deltaObj.isDelta) {
+            drawSource = getTintedDeltaCanvas(deltaObj, getFixtureColor(f).rgb, `${f.type}-${f.colorIdx}`);
+          }
+
+          const strength = (f.dimmer / 100) * state.photoBoost;
+          targetCtx.globalCompositeOperation = deltaObj.isDelta ? "lighter" : "screen";
+
+          // Multi-pass draw when boost > 1.0 so AI light scatter pops vividly
+          const full = Math.min(1, strength);
+          targetCtx.globalAlpha = full;
+          targetCtx.drawImage(drawSource, 0, 0, W, H);
+          if (strength > 1.0 && deltaObj.isDelta) {
+            targetCtx.globalAlpha = Math.min(1, strength - 1.0);
+            targetCtx.drawImage(drawSource, 0, 0, W, H);
+          }
+        }
+        targetCtx.restore();
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, W, H);
+        if (!state.splitMode) {
+          if (state.photoMode && photoAssets.base) renderPhotoScene(ctx, true);
+          else render3DRaytraced(ctx, true);
+          return;
+        }
+        const splitX = Math.round(W * state.splitPos);
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, splitX, H); ctx.clip();
+        if (state.photoMode && photoAssets.base) renderPhotoScene(ctx, false);
+        else render3DRaytraced(ctx, false);
+        ctx.restore();
+
+        ctx.save(); ctx.beginPath(); ctx.rect(splitX, 0, W - splitX, H); ctx.clip();
+        if (state.photoMode && photoAssets.base) renderPhotoScene(ctx, true);
+        else render3DRaytraced(ctx, true);
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 5. OPENROUTER + GOOGLE API CLIENT
+      // =========================================================================
+      function logGen(msg) {
+        const el = document.getElementById("genLog");
+        el.textContent += (el.textContent ? "\n" : "") + msg;
+        el.scrollTop = el.scrollHeight;
+      }
+
+      function detectProvider(apiKey) {
+        const sel = document.getElementById("providerSelect").value;
+        if (sel !== "auto") return sel;
+        if (apiKey.startsWith("sk-or-")) return "openrouter";
+        if (apiKey.startsWith("AIza")) return "google";
+        return "openrouter";
+      }
+
+      function extractImageFromOpenRouter(data) {
+        const msg = data.choices?.[0]?.message;
+        if (!msg) return null;
+        if (Array.isArray(msg.images)) {
+          for (const item of msg.images) {
+            const url = item?.image_url?.url || item?.url || (typeof item === "string" ? item : null);
+            if (url) return url;
+          }
+        }
+        if (Array.isArray(msg.content)) {
+          for (const part of msg.content) {
+            if (part?.image_url?.url) return part.image_url.url;
+            if (part?.url) return part.url;
+            const inl = part?.inline_data || part?.inlineData;
+            if (inl?.data) return `data:${inl.mime_type || inl.mimeType || "image/png"};base64,${inl.data}`;
+          }
+        }
+        if (typeof msg.content === "string") {
+          const d = msg.content.match(/data:image\/[a-zA-Z0-9+.-]+;base64,[A-Za-z0-9+/=]+/);
+          if (d) return d[0];
+          const u = msg.content.match(/https?:\/\/[^\s)"']+\.(?:png|jpg|jpeg|webp)/i);
+          if (u) return u[0];
+        }
+        return null;
+      }
+
+      async function generateImage({ apiKey, modelId, prompt, refDataUrl }) {
+        const provider = detectProvider(apiKey);
+        if (provider === "openrouter") {
+          const content = [{ type: "text", text: prompt }];
+          if (refDataUrl) content.push({ type: "image_url", image_url: { url: refDataUrl } });
+          const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${apiKey}`,
+              "Content-Type": "application/json",
+              "HTTP-Referer": location.origin && location.origin !== "null" ? location.origin : "https://lumina-studio.local",
+              "X-Title": "LUMINA Studio"
+            },
+            body: JSON.stringify({ model: modelId, modalities: ["image", "text"], messages: [{ role: "user", content }] })
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.error?.message || data.message || `OpenRouter HTTP ${resp.status}`);
+          const imgUrl = extractImageFromOpenRouter(data);
+          if (!imgUrl) throw new Error("OpenRouter returned no image.");
+          return await ensureDataUrl(imgUrl);
+        }
+
+        const cleanModel = modelId.replace(/^google\//, "");
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const parts = [{ text: prompt }];
+        if (refDataUrl) {
+          const [meta, b64] = refDataUrl.split(",");
+          const mimeMatch = meta.match(/data:(.*?);base64/);
+          parts.push({ inlineData: { mimeType: mimeMatch ? mimeMatch[1] : "image/png", data: b64 } });
+        }
+        const resp = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseModalities: ["IMAGE"] } })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error?.message || `Google HTTP ${resp.status}`);
+        for (const p of data.candidates?.[0]?.content?.parts || []) {
+          const inl = p.inlineData || p.inline_data;
+          if (inl?.data) return `data:${inl.mimeType || inl.mime_type || "image/png"};base64,${inl.data}`;
+        }
+        throw new Error("Model did not return an image.");
+      }
+
+      async function generateSinglePass(key) {
+        const apiKey = document.getElementById("apiKeyInput").value.trim();
+        const modelId = document.getElementById("modelIdInput").value.trim() || "google/gemini-3-pro-image-preview";
+        const roomDesc = document.getElementById("roomPromptInput").value.trim();
+        if (!apiKey) { showToast("Paste your OpenRouter API Key first"); return false; }
+
+        if (key === "base") {
+          logGen("1/5 Generating BASE_OFF (all lights OFF)...");
+          const basePrompt = clientBaseUploadDataUrl
+            ? "Edit this exact room photograph keeping camera angle, walls, furniture, and room geometry 100% identical. Turn OFF ALL interior lamps, chandeliers, coves, and spotlights so the room is in dim twilight ambient shadow with no glowing bulbs."
+            : `${roomDesc} CRITICAL: ALL interior lights are completely turned OFF, dim twilight ambient light only, deep shadows, no glowing bulbs.`;
+          const url = await generateImage({ apiKey, modelId, prompt: basePrompt, refDataUrl: clientBaseUploadDataUrl });
+          await setAssetFromDataUrl("base", url, true);
+          logGen("✓ Base unlit room generated & saved to browser cache.");
+          return true;
+        }
+        if (!photoAssets.dataUrls.base) throw new Error("Generate or upload the Base (All OFF) image first.");
+        logGen(`Generating ${key} pass...`);
+        const url = await generateImage({ apiKey, modelId, prompt: PASS_PROMPTS[key], refDataUrl: photoAssets.dataUrls.base });
+        await setAssetFromDataUrl(key, url, true);
+        logGen(`✓ ${key} pass generated, saved & rendered.`);
+        return true;
+      }
+
+      // =========================================================================
+      // 6. UI BINDINGS
+      // =========================================================================
+      function updateAdvisory() {
+        const active = Object.values(state.fixtures).filter(f => f.on && f.dimmer > 0);
+        const box = document.getElementById("advisoryText");
+        if (active.length === 0) {
+          box.innerHTML = `<strong>Unlit Architectural Shell:</strong> Twilight baseline with natural left-window fill and all circuits switched off.`;
+          return;
+        }
+        const hasNeon = active.some(f => f.type === "neon");
+        const hasTungsten = active.some(f => f.type === "tungsten");
+        const verdict = hasTungsten && hasNeon
+          ? `<strong>Luxury Layered Staging:</strong> Warm tungsten anchors seating while neon cove grazing sculpts the back wall and reflects across the oak floor.`
+          : hasNeon
+          ? `<strong>Modern Neon Accent:</strong> Contemporary focal contrast—pair with the corner Floor Lamp for residential buyer warmth.`
+          : `<strong>Warm Hospitality Staging:</strong> Inviting 2700K scatter with soft shadows ideal for evening property showings.`;
+        box.innerHTML = `${verdict}<div style="margin-top:8px;font-size:11px;color:#9fb0cc;">Active: ${active.map(f => `${f.name} (${f.dimmer}%)`).join(" • ")}</div>`;
+      }
+
+      function renderHotspots() {
+        const layer = document.getElementById("hotspotLayer");
+        layer.innerHTML = "";
+        Object.values(state.fixtures).forEach(f => {
+          const btn = document.createElement("button");
+          btn.className = `hotspot ${f.on ? "on" : ""} ${state.selectedId === f.id ? "selected" : ""}`;
+          btn.style.left = f.hotspot.x + "%"; btn.style.top = f.hotspot.y + "%";
+          btn.style.setProperty("--dot-color", getFixtureColor(f).hex);
+          btn.innerHTML = `<span class="hotspot-dot"></span><span>${f.name}</span><span class="hotspot-state">${f.on ? f.dimmer + "%" : "OFF"}</span>`;
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (state.selectedId === f.id) { f.on = !f.on; if (f.on && f.dimmer === 0) f.dimmer = 75; }
+            else state.selectedId = f.id;
+            state.activePreset = null;
+            syncAllUI();
+          });
+          layer.appendChild(btn);
+        });
+      }
+
+      function renderFixtureTabs() {
+        const wrap = document.getElementById("fixtureTabs");
+        wrap.innerHTML = "";
+        Object.values(state.fixtures).forEach(f => {
+          const tab = document.createElement("button");
+          tab.className = `fixture-tab ${f.on ? "on" : ""} ${state.selectedId === f.id ? "selected" : ""}`;
+          tab.style.setProperty("--tab-color", getFixtureColor(f).hex);
+          tab.innerHTML = `<div><div class="ft-name">${f.name}</div><div class="ft-meta">${f.on ? `${f.type.toUpperCase()} • ${f.dimmer}%` : "OFF"}</div></div><span class="ft-status"></span>`;
+          tab.addEventListener("click", () => { state.selectedId = f.id; syncAllUI(); });
+          wrap.appendChild(tab);
+        });
+      }
+
+      function renderInspector() {
+        const f = state.fixtures[state.selectedId];
+        const colorObj = getFixtureColor(f);
+        document.getElementById("inspTitle").textContent = f.name;
+        document.getElementById("inspZone").textContent = f.zone;
+        document.getElementById("inspPower").checked = f.on;
+        document.getElementById("inspDimmer").value = f.dimmer;
+        document.getElementById("inspDimVal").textContent = f.on ? `${f.dimmer}%` : "OFF";
+        document.getElementById("inspTypeLabel").textContent = f.type === "tungsten" ? "Tungsten Bulb" : f.type === "neon" ? "Neon Tube" : "Arch LED";
+        document.getElementById("inspColorName").textContent = colorObj.name;
+        document.getElementById("inspScatter").textContent = f.scatter;
+        document.getElementById("inspLumens").textContent = f.on ? `${Math.round(f.baseLumens * (f.dimmer / 100)).toLocaleString()} lm` : "0 lm";
+        document.getElementById("photoBoostRow").style.display = state.photoMode ? "flex" : "none";
+
+        document.querySelectorAll("#inspTypeGrid .type-btn").forEach(b => b.classList.toggle("active", b.dataset.type === f.type));
+        const swWrap = document.getElementById("inspSwatches");
+        swWrap.innerHTML = "";
+        (SWATCHES[f.type] || []).forEach((sw, idx) => {
+          const el = document.createElement("button");
+          el.className = `swatch ${f.colorIdx === idx ? "active" : ""}`;
+          el.style.background = sw.hex; el.title = sw.name;
+          el.addEventListener("click", () => {
+            f.colorIdx = idx; if (!f.on) { f.on = true; if (f.dimmer === 0) f.dimmer = 75; }
+            state.activePreset = null; syncAllUI();
+          });
+          swWrap.appendChild(el);
+        });
+      }
+
+      function syncAllUI() {
+        renderHotspots();
+        renderFixtureTabs();
+        renderInspector();
+        document.querySelectorAll(".preset-btn").forEach(b => b.classList.toggle("active", b.dataset.preset === state.activePreset));
+        updateAdvisory();
+        document.getElementById("engineDot").classList.toggle("photo", state.photoMode);
+        document.getElementById("engineLabel").textContent = state.photoMode ? "Nano Banana Pro LightMix" : "3D Raytraced ACES";
+        render();
+        saveHashState();
+      }
+
+      document.getElementById("inspPower").addEventListener("change", (e) => {
+        const f = state.fixtures[state.selectedId]; f.on = e.target.checked;
+        if (f.on && f.dimmer === 0) f.dimmer = 75; state.activePreset = null; syncAllUI();
+      });
+      document.getElementById("inspDimmer").addEventListener("input", (e) => {
+        const f = state.fixtures[state.selectedId]; f.dimmer = Number(e.target.value);
+        f.on = f.dimmer > 0; state.activePreset = null; syncAllUI();
+      });
+      document.getElementById("photoBoostSlider").addEventListener("input", (e) => {
+        state.photoBoost = Number(e.target.value) / 100;
+        document.getElementById("photoBoostVal").textContent = state.photoBoost.toFixed(1) + "x";
+        render();
+      });
+      document.querySelectorAll("#inspTypeGrid .type-btn").forEach(b => {
+        b.addEventListener("click", () => {
+          const f = state.fixtures[state.selectedId]; f.type = b.dataset.type; f.colorIdx = 0;
+          if (!f.on) { f.on = true; if (f.dimmer === 0) f.dimmer = 75; }
+          state.activePreset = null; syncAllUI();
+        });
+      });
+      document.querySelectorAll(".preset-btn").forEach(b => {
+        b.addEventListener("click", () => {
+          const p = PRESETS[b.dataset.preset]; if (!p) return;
+          Object.entries(p).forEach(([id, cfg]) => Object.assign(state.fixtures[id], cfg));
+          state.activePreset = b.dataset.preset; syncAllUI();
+        });
+      });
+      document.getElementById("btnAllOn").addEventListener("click", () => {
+        Object.values(state.fixtures).forEach(f => { f.on = true; if (f.dimmer < 65) f.dimmer = 80; });
+        state.activePreset = null; syncAllUI();
+      });
+      document.getElementById("btnAllOffQuick").addEventListener("click", () => {
+        Object.values(state.fixtures).forEach(f => { f.on = false; });
+        state.activePreset = "allOff"; syncAllUI();
+      });
+
+      const splitDivider = document.getElementById("splitDivider");
+      const splitLabels = document.getElementById("splitLabels");
+      function setSplitMode(on) {
+        state.splitMode = on;
+        splitDivider.classList.toggle("visible", on);
+        splitLabels.classList.toggle("visible", on);
+        document.getElementById("btnViewInteractive").classList.toggle("active", !on);
+        document.getElementById("btnViewSplit").classList.toggle("active", on);
+        render();
+      }
+      document.getElementById("btnViewInteractive").addEventListener("click", () => setSplitMode(false));
+      document.getElementById("btnViewSplit").addEventListener("click", () => setSplitMode(true));
+
+      let dragging = false;
+      splitDivider.addEventListener("pointerdown", () => dragging = true);
+      window.addEventListener("pointerup", () => dragging = false);
+      window.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const rect = document.getElementById("viewportCard").getBoundingClientRect();
+        state.splitPos = Math.min(0.95, Math.max(0.05, (e.clientX - rect.left) / rect.width));
+        splitDivider.style.left = (state.splitPos * 100) + "%";
+        render();
+      });
+
+      document.getElementById("btnOpenAssets").addEventListener("click", () => document.getElementById("modalAssets").classList.add("open"));
+      document.getElementById("btnQuickOpenAI").addEventListener("click", () => document.getElementById("modalAssets").classList.add("open"));
+      document.getElementById("btnOpenGem").addEventListener("click", () => document.getElementById("modalGem").classList.add("open"));
+      document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => document.getElementById(b.dataset.close).classList.remove("open")));
+
+      document.querySelectorAll("[data-model]").forEach(btn => {
+        btn.addEventListener("click", () => { document.getElementById("modelIdInput").value = btn.dataset.model; });
+      });
+      document.getElementById("clientRoomUpload").addEventListener("change", (e) => {
+        const file = e.target.files?.[0]; if (!file) { clientBaseUploadDataUrl = null; return; }
+        const r = new FileReader();
+        r.onload = () => { clientBaseUploadDataUrl = r.result; logGen("Loaded client room photo."); };
+        r.readAsDataURL(file);
+      });
+
+      document.getElementById("btnGenerateAll").addEventListener("click", async () => {
+        const apiKey = document.getElementById("apiKeyInput").value.trim();
+        if (!apiKey) { showToast("Paste your OpenRouter API Key first"); return; }
+        const btn = document.getElementById("btnGenerateAll");
+        btn.disabled = true;
+        document.getElementById("genLog").textContent = "";
+        try {
+          const prov = detectProvider(apiKey);
+          logGen(`Provider: ${prov.toUpperCase()} | Model: ${document.getElementById("modelIdInput").value.trim()}`);
+          await generateSinglePass("base");
+          for (const k of ["pendant", "cove", "track", "lamp"]) await generateSinglePass(k);
+          logGen("All 5 Nano Banana Pro passes saved & active! Close this modal to test.");
+          showToast("All 5 AI Passes Ready!");
+        } catch (err) {
+          logGen("ERROR: " + err.message);
+          showToast("Generation error — check log");
+        } finally { btn.disabled = false; }
+      });
+
+      document.querySelectorAll("[data-regen]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const k = btn.dataset.regen; btn.disabled = true;
+          try { await generateSinglePass(k); showToast(`Regenerated ${k}`); }
+          catch (err) { logGen("ERROR: " + err.message); showToast("Regen failed"); }
+          finally { btn.disabled = false; }
+        });
+      });
+
+      document.querySelectorAll("[data-dl]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const k = btn.dataset.dl, url = photoAssets.dataUrls[k];
+          if (!url) { showToast(`No ${k} image yet`); return; }
+          const a = document.createElement("a"); a.href = url; a.download = ASSET_FILENAMES[k]; a.click();
+        });
+      });
+
+      document.getElementById("btnDownloadAll").addEventListener("click", () => {
+        Object.entries(ASSET_FILENAMES).forEach(([k, fn], idx) => {
+          const url = photoAssets.dataUrls[k]; if (!url) return;
+          setTimeout(() => { const a = document.createElement("a"); a.href = url; a.download = fn; a.click(); }, idx * 250);
+        });
+      });
+
+      // Single-slot file upload
+      document.querySelectorAll("input[data-asset]").forEach(inp => {
+        inp.addEventListener("change", (e) => {
+          const file = e.target.files?.[0]; if (!file) return;
+          const key = inp.dataset.asset;
+          const reader = new FileReader();
+          reader.onload = async () => {
+            await setAssetFromDataUrl(key, reader.result, true);
+            logGen(`Loaded ${key} (${file.name}) and saved to cache.`);
+            showToast(`Loaded ${key}`);
+          };
+          reader.readAsDataURL(file);
+        });
+      });
+
+      // Multi-file bulk upload (Select all 5 downloaded PNGs at once!)
+      document.getElementById("bulkFileInput").addEventListener("change", async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        let matched = 0;
+
+        for (const file of files) {
+          const name = file.name.toLowerCase();
+          let key = null;
+          if (name.includes("base")) key = "base";
+          else if (name.includes("tungsten") || name.includes("pendant")) key = "pendant";
+          else if (name.includes("neon") || name.includes("cove")) key = "cove";
+          else if (name.includes("track")) key = "track";
+          else if (name.includes("lamp")) key = "lamp";
+          if (!key) continue;
+
+          const dataUrl = await new Promise(res => {
+            const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file);
+          });
+          await setAssetFromDataUrl(key, dataUrl, true);
+          matched++;
+        }
+        logGen(`Matched & rendered ${matched} PNG files.`);
+        showToast(`Loaded ${matched} AI files!`);
+      });
+
+      document.getElementById("btnRevertProcedural").addEventListener("click", () => {
+        state.photoMode = false; syncAllUI(); showToast("3D Raytraced ACES Engine active");
+      });
+      document.getElementById("btnUsePhotoMode").addEventListener("click", () => {
+        if (!photoAssets.base) { showToast("Load Base (All OFF) image first"); return; }
+        state.photoMode = true; syncAllUI(); showToast("Nano Banana Pro LightMix active");
+      });
+      document.getElementById("btnClearSaved").addEventListener("click", async () => {
+        await clearAssetsDB();
+        photoAssets.base = null;
+        photoAssets.rawPasses = { pendant: null, cove: null, track: null, lamp: null };
+        photoAssets.deltas = { pendant: null, cove: null, track: null, lamp: null };
+        photoAssets.dataUrls = { base: null, pendant: null, cove: null, track: null, lamp: null };
+        ["base", "pendant", "cove", "track", "lamp"].forEach(k => {
+          document.getElementById(`slot-${k}`).classList.remove("loaded");
+          document.getElementById(`thumb-${k}`).removeAttribute("src");
+        });
+        state.photoMode = false;
+        syncAllUI();
+        logGen("Cleared cached AI assets.");
+        showToast("Cleared saved AI assets");
+      });
+
+      function showToast(msg) {
+        const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show");
+        setTimeout(() => t.classList.remove("show"), 2300);
+      }
+
+      document.getElementById("btnCopyGem").addEventListener("click", async () => {
+        await navigator.clipboard?.writeText(document.getElementById("gemPromptBlock").textContent);
+        showToast("Gem instructions copied");
+      });
+
+      function saveHashState() {
+        const c = {};
+        Object.entries(state.fixtures).forEach(([k, f]) => c[k] = [f.on ? 1 : 0, f.dimmer, f.type, f.colorIdx]);
+        history.replaceState(null, "", "#scene=" + encodeURIComponent(JSON.stringify(c)));
+      }
+      function loadHashState() {
+        if (!location.hash.startsWith("#scene=")) return;
+        try {
+          const parsed = JSON.parse(decodeURIComponent(location.hash.slice(7)));
+          Object.entries(parsed).forEach(([k, arr]) => {
+            if (state.fixtures[k] && Array.isArray(arr)) {
+              state.fixtures[k].on = Boolean(arr[0]); state.fixtures[k].dimmer = Number(arr[1]);
+              state.fixtures[k].type = arr[2]; state.fixtures[k].colorIdx = Number(arr[3]);
+            }
+          });
+          state.activePreset = null;
+        } catch (_) {}
+      }
+      document.getElementById("btnShareLink").addEventListener("click", async () => {
+        saveHashState(); await navigator.clipboard?.writeText(location.href); showToast("Client link copied!");
+      });
+
+      // Initialize 3D Engine, Restore Cached OpenRouter Assets, and Check ./assets/
+      buildGBuffer();
+      loadHashState();
+      syncAllUI();
+      loadAllAssetsFromDB().then(() => {
+        if (!photoAssets.base) tryAutoLoadAssets();
+      });
+    })();
+  </script>
+</body>
+</html>
